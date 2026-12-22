@@ -553,6 +553,9 @@ x86Sim runs on Windows inside WSL 2, as on any other Linux. Two things differ:
 
 **NixOS.** Run the AppImage with `appimage-run`.
 - **Vulkan:** the drivers in `/run/opengl-driver` are found by themselves.
+- **libX11:** `appimage-run` has it. Without it (`nix-ld`, a minimal container image) iokitd aborts when a phone boots
+  and the phone stalls before Home. Setup's Shared libraries row names it. Add it with
+  `programs.nix-ld.libraries = [ pkgs.libx11 ];` on NixOS, or install `libx11-6` (Debian, Ubuntu) in the image.
 - **No-root mode** needs `/opt` to exist, and NixOS has none. Create it once with `sudo mkdir /opt`, or permanently
   with `systemd.tmpfiles.rules = [ "d /opt 0755 root root -" ];`. Without it, Setup offers the install that asks for
   your password.

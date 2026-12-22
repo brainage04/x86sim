@@ -3,6 +3,7 @@
 //! and the setup state. In a checkout (no X86SIM_APP) the same checks run against the repo's darling-prefix.
 use crate::aot::{repo_root, scratch};
 use anyhow::{Context, Result};
+use std::ffi::CStr;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -14,6 +15,10 @@ pub const DEFAULT_VERSION: &str = "27.2";
 pub const DOWNLOAD_NEED_GB: f64 = 45.0;
 /// /opt/x86sim/darling: the install prefix the release's Darling is built with (build/release/build.sh)
 pub const OPT_DARLING: &str = "/opt/x86sim/darling";
+/// Host libraries a Darling daemon loads by name when it starts, so `ldd` of the shipped binaries cannot name them.
+/// Without libX11 iokitd aborts at launch, nothing answers the guests' IOKit calls, and a phone stalls before Home with
+/// no frame ring.
+const DLOPENED_LIBS: &[(&CStr, &str)] = &[(c"libX11.so.6", "iokitd")];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
@@ -392,6 +397,11 @@ pub fn checks() -> Vec<Check> {
             if !unresolved.contains(&entry) {
                 unresolved.push(entry);
             }
+        }
+    }
+    for (lib, user) in DLOPENED_LIBS {
+        if unsafe { libc::dlopen(lib.as_ptr(), libc::RTLD_LAZY | libc::RTLD_LOCAL).is_null() } {
+            unresolved.push(format!("{} (for {user})", lib.to_string_lossy()));
         }
     }
     if !unresolved.is_empty() {
